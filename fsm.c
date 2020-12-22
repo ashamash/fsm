@@ -86,9 +86,10 @@ int is_valid_input(char input)
   return ((input >= 'a') && (input <= 'z'));
 }
 
-void print_fsm() 
+void print_fsm(int current_state, int next_state) 
 {
   int i;
+  printf("The FSM is currently in state %d\n", current_state);
   printf("FSM has %d transitions\n", num_transitions);
   for(i = 0; i < num_transitions; i++) {
     printf("transition %d: state %d with input %c goes to state %d\n",
@@ -142,7 +143,7 @@ int read_states(char *states_filename)
   return retval;
 }
 
-void debugger() 
+void debugger(int current_state, int next_state) 
 {
   char command;
 
@@ -168,7 +169,7 @@ void debugger()
     }
 
     if(command == DEBUGGER_COMMAND_PRINT) {
-      print_fsm();
+      print_fsm(current_state, next_state);
     } else {
       printf("invalid debugger command %c: valid inputs are %c and %c\n", 
 	     command,
@@ -213,7 +214,7 @@ int read_and_process_inputs(char *inputs_filename)
       break;
     }
 
-    debugger();
+    debugger(current_state, next_state);
 
     printf("  at step %d, input %c transitions FSM from state %d to state %d\n", 
 	   stepno, input, current_state, next_state);
