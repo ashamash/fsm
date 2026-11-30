@@ -2,12 +2,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define MAX_STATES 100
+#define MAX_TRANSITIONS 100
 #define ERROR_SYNTAX_ERROR 1
 #define ERROR_FILE_ERROR 2
 #define ERROR_DUPLICATE_ENTRY 3
 #define ERROR_AMBIGUOUS_ENTRY 4
 #define ERROR_NEXT_STATE_NOT_FOUND 5
+#define ERROR_TOO_MANY_TRANSITIONS 6
 
 #define TRUE 1
 #define FALSE 0
@@ -25,7 +26,7 @@ struct transitions {
 };
 
 int num_transitions = 0;
-struct transitions fsm_transitions[MAX_STATES];
+struct transitions fsm_transitions[MAX_TRANSITIONS];
 
 char *error_string(int error_code)
 {
@@ -40,6 +41,8 @@ char *error_string(int error_code)
     return "ambiguous entry";
   case ERROR_NEXT_STATE_NOT_FOUND:
     return "next state not found";
+  case ERROR_TOO_MANY_TRANSITIONS:
+    return "too many transitions (limit is 100)";
   }
 
   return "unknown error code";
@@ -57,6 +60,10 @@ int add_transition(int current_state, int input, int next_state)
       }
       return ERROR_AMBIGUOUS_ENTRY;
     }
+  }
+
+  if (num_transitions >= MAX_TRANSITIONS) {
+    return ERROR_TOO_MANY_TRANSITIONS;
   }
 
   /* if we made it this far, then this is input is valid, add it to the state machine */
@@ -116,8 +123,14 @@ int read_states(char *states_filename)
     return ERROR_FILE_ERROR;
   }
 
-  while (!feof(fp)) {
-    retval = fscanf(fp, "%d:%c>%d\n", &current_state, &input, &next_state);
+  while (1) {
+    lineno++;
+    retval = fscanf(fp, " %d:%c>%d", &current_state, &input, &next_state);
+    if (retval == EOF) {
+      /* end of file: an empty file is a valid FSM with no transitions */
+      retval = 0;
+      break;
+    }
     if(retval != 3) {
       fprintf(stderr, "%s: invalid content at line number %d\n", states_filename, lineno);
       retval = ERROR_SYNTAX_ERROR;
@@ -125,8 +138,15 @@ int read_states(char *states_filename)
     }
 
     if(!is_valid_input(input)) {
-      fprintf(stderr, "%s: invalid state %c at line number %d\n", 
+      fprintf(stderr, "%s: invalid input %c at line number %d\n", 
 	      states_filename, input, lineno);
+      retval = ERROR_SYNTAX_ERROR;
+      break;
+    }
+
+    if((current_state < 0) || (next_state < 0)) {
+      fprintf(stderr, "%s: negative state number at line number %d\n",
+	      states_filename, lineno);
       retval = ERROR_SYNTAX_ERROR;
       break;
     }
@@ -137,7 +157,6 @@ int read_states(char *states_filename)
       break;
     }
     // printf("  line %d: adding transition: from state=%d, input=%c, next state=%d\n", lineno, current_state, input, next_state);
-    lineno++;
   }
   fclose(fp);
   printf("FSM has %d transitions\n", num_transitions);
@@ -199,12 +218,13 @@ int read_and_process_inputs(char *inputs_filename)
     return ERROR_FILE_ERROR;
   }
 
-  while (!feof(fp)) {
-    retval = fscanf(fp, "%c\n", &input);
-    if(retval != 1) {
-      fprintf(stderr, "%s: invalid contents %c at line number %d\n", 
-	      inputs_filename, input, lineno);
-      retval = ERROR_SYNTAX_ERROR;
+  while (1) {
+    lineno++;
+    /* the leading space skips blank lines and whitespace between inputs */
+    retval = fscanf(fp, " %c", &input);
+    if (retval == EOF) {
+      /* end of file: an empty inputs file is valid and runs zero steps */
+      retval = 0;
       break;
     }
     next_state = find_transition(current_state, input);
@@ -222,7 +242,6 @@ int read_and_process_inputs(char *inputs_filename)
     current_state = next_state;
     retval = 0;
     stepno++;
-    lineno++;
   }
   fclose(fp);
   if(retval == 0) {
