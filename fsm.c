@@ -102,7 +102,8 @@ void print_fsm(int current_state, int next_state)
 
 int read_states(char *states_filename) 
 {
-  int current_state, input, next_state;
+  int current_state, next_state;
+  unsigned char input;
   int retval = 0;
   int lineno = 0;
   FILE *fp;
@@ -183,7 +184,7 @@ void debugger(int current_state, int next_state)
 
 int read_and_process_inputs(char *inputs_filename)
 {
-  char input = 0;
+  unsigned char input = 0;
   int lineno = 0;
   int stepno = 0;
   int retval = 0;
@@ -202,7 +203,7 @@ int read_and_process_inputs(char *inputs_filename)
     retval = fscanf(fp, "%c\n", &input);
     if(retval != 1) {
       fprintf(stderr, "%s: invalid contents %c at line number %d\n", 
-	      input, inputs_filename, lineno);
+	      inputs_filename, input, lineno);
       retval = ERROR_SYNTAX_ERROR;
       break;
     }
